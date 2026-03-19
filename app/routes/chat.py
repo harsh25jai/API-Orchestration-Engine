@@ -15,20 +15,19 @@ async def chat(request: ChatRequest):
             return ChatResponse(
                 answer="I couldn't identify any actions to take for your query.",
                 data={},
-                steps=[]
+                trace=[]
             )
 
-        # Step 2: Execution Engine runs plan
-        results = await execution_engine.run_plan(plan)
+        # Step 2: Execution Engine runs plan (Enhanced)
+        execute_output = await execution_engine.run_plan(plan)
 
         # Step 3: Format Response
-        # (Simplified formatting for POC)
-        answer = format_answer(request.message, results)
+        answer = format_answer(request.message, execute_output.results)
         
         return ChatResponse(
             answer=answer,
-            data=results,
-            steps=[f"Executed {step.action}" for step in plan.steps]
+            data=execute_output.results,
+            trace=execute_output.trace
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

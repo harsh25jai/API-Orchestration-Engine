@@ -61,9 +61,19 @@ docker-compose up --build
     "step1": { ... },
     "step2": { ... }
   },
-  "steps": [
-    "Executed get_post_by_id",
-    "Executed get_user_by_id"
+  "trace": [
+    {
+      "step": 1,
+      "action": "get_post_by_id",
+      "params": { "post_id": 1 },
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "get_user_by_id",
+      "params": { "user_id": 1 },
+      "status": "success"
+    }
   ]
 }
 ```
@@ -75,5 +85,6 @@ docker-compose up --build
 
 ## Design Principles
 1. **AI as a Planner**: No direct execution by AI.
-2. **Contract-Based**: Loose coupling via tool abstractions.
-3. **Traceability**: All execution steps and data are returned to the user.
+2. **Deterministic Execution**: Predictable, sequential engine.
+3. **Execution Trace**: Detailed logs for transparency and debugging.
+4. **Variable Resolution**: Safe, validated data pass-through.
