@@ -1,2 +1,79 @@
-# API-Orchestration-Engine
-An AI-powered system that interprets natural language queries, orchestrates multiple APIs through structured planning, and combines their data to deliver accurate, contextual responses.
+# AI Orchestration Engine (POC)
+
+A senior-architected backend system for AI-powered API orchestration.
+
+## Features
+- **AI Planning**: Converts natural language to JSON execution plans.
+- **Deterministic Execution**: Sequential step execution with robust error handling.
+- **Variable Resolution**: Support for `$stepX.field` references for dynamic data flow.
+- **FastAPI Backend**: High-performance asynchronous API.
+- **Dockerized**: Ready for containerized deployment.
+
+## Project Structure
+```text
+/app
+  main.py            # Entry point
+  /routes
+    chat.py          # Chat endpoint logic
+  /services
+    ai_service.py    # AI Planner
+    execution_service.py # Deterministic Engine
+    api_service.py   # JSONPlaceholder client
+  /registry
+    tools.py         # Tool definitions
+  /models
+    schemas.py       # Pydantic models
+/requirements.txt    # Dependencies
+/Dockerfile          # Container config
+/docker-compose.yml  # Orchestration
+```
+
+## Setup & Running
+
+### 1. Local Setup (venv)
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python -m app.main
+```
+
+### 2. Docker Setup
+```bash
+docker-compose up --build
+```
+
+## API Usage
+
+### User Query
+`POST /chat`
+```json
+{
+  "message": "Who created post 1?"
+}
+```
+
+### Response
+```json
+{
+  "answer": "The post 'sunt aut facere...' was created by Leanne Graham.",
+  "data": {
+    "step1": { ... },
+    "step2": { ... }
+  },
+  "steps": [
+    "Executed get_post_by_id",
+    "Executed get_user_by_id"
+  ]
+}
+```
+
+## Sample Queries
+- "Who created post 1?"
+- "Details of post 2 and author"
+- "Show info for user 5"
+
+## Design Principles
+1. **AI as a Planner**: No direct execution by AI.
+2. **Contract-Based**: Loose coupling via tool abstractions.
+3. **Traceability**: All execution steps and data are returned to the user.
