@@ -1,9 +1,11 @@
+import logging
 from fastapi import APIRouter, HTTPException
 from app.models.schemas import ChatRequest, ChatResponse
 from app.services.ai_service import ai_service
 from app.services.execution_service import execution_engine
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
@@ -30,7 +32,10 @@ async def chat(request: ChatRequest):
             trace=execute_output.trace
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Internal server error during chat processing")
+        raise HTTPException(status_code=500, detail="Internal server error") from e
 
 def format_answer(query: str, results: dict) -> str:
     """Simple response formatting logic."""

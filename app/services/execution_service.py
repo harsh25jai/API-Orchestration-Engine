@@ -1,20 +1,22 @@
+import logging
+import httpx
 from typing import Dict, Any, List, Optional
 from app.models.schemas import ExecutionPlan, PlanStep, TraceEntry, ExecutionOutput
 from app.registry.tools import TOOLS
+
+logger = logging.getLogger(__name__)
 
 class ExecutionEngine:
     async def run_plan(self, plan: ExecutionPlan) -> ExecutionOutput:
         results = {}
         trace = []
         
-        # 1. Validate plan before execution
         try:
             self._validate_plan(plan)
         except ValueError as e:
-            # Plan-level validation error
+            logger.error(f"Plan validation failed: {e}")
             return ExecutionOutput(results=results, trace=[])
 
-        # 2. Sequential execution
         for step_data in plan.steps:
             current_trace = TraceEntry(
                 step=step_data.step,
@@ -24,45 +26,47 @@ class ExecutionEngine:
             )
             
             try:
-                # Resolve variables
                 resolved_params = self._resolve_variables(step_data.params, results)
                 
-                # Execute tool
                 tool_func = TOOLS.get(step_data.action)
                 if not tool_func:
                     raise ValueError(f"Unknown tool: {step_data.action}")
                 
                 result = await tool_func(**resolved_params)
                 results[f"step{step_data.step}"] = result
-                
                 current_trace.status = "success"
                 trace.append(current_trace)
                 
-            except Exception as e:
+            except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as e:
+                # Handle expected errors
+                logger.warning(f"Step {step_data.step} failed: {e}")
                 current_trace.status = "error"
                 current_trace.error = str(e)
                 trace.append(current_trace)
-                
-                # Stop further execution on error (POC behavior)
                 break
+            except Exception as e:
+                # Re-raise unexpected errors with full traceback
+                logger.exception(f"Unexpected error in Step {step_data.step}: {e}")
+                current_trace.status = "error"
+                current_trace.error = "Internal execution error"
+                trace.append(current_trace)
+                raise
                 
         return ExecutionOutput(results=results, trace=trace)
 
     def _validate_plan(self, plan: ExecutionPlan):
-        """Ensures all variable references point to existing steps."""
         step_ids = {s.step for s in plan.steps}
         for step in plan.steps:
             for value in step.params.values():
                 if isinstance(value, str) and value.startswith("$"):
                     ref_step = self._parse_step_ref(value)
                     if ref_step not in step_ids:
-                        raise ValueError(f"Invalid step reference: {value} (Step {ref_step} not in plan)")
+                        raise ValueError(f"Invalid step reference: {value}")
 
     def _resolve_variables(self, params: Dict[str, Any], results: Dict[str, Any]) -> Dict[str, Any]:
         resolved = {}
         for key, value in params.items():
             if isinstance(value, str) and value.startswith("$"):
-                # Use safer split logic
                 step_id, field_key = self._parse_variable(value)
                 step_key = f"step{step_id}"
                 
@@ -79,21 +83,25 @@ class ExecutionEngine:
         return resolved
 
     def _parse_step_ref(self, value: str) -> int:
-        """Helper to extract step ID from a reference like $step1 or $step1.field"""
         try:
-            # Remove $ and split by . if present
             content = value[1:]
-            step_part = content.split(".")[0]
-            # Assumes format "stepX"
+            parts = content.split(".")
+            step_part = parts[0]
             return int(step_part.replace("step", ""))
         except:
             raise ValueError(f"Invalid variable format: {value}")
 
     def _parse_variable(self, value: str) -> (int, str):
-        """Parses $stepX.field into (X, field)"""
+        if not value.startswith("$") or "." not in value:
+             raise ValueError(f"Malformed placeholder: {value}")
+        
         try:
-            content = value[1:] # remove $
-            step_part, field_key = content.split(".", 1)
+            content = value[1:]
+            parts = content.split(".", 1)
+            if len(parts) < 2:
+                raise ValueError(f"Malformed placeholder (missing field): {value}")
+                
+            step_part, field_key = parts
             step_id = int(step_part.replace("step", ""))
             return step_id, field_key
         except Exception:

@@ -1,7 +1,12 @@
 from fastapi import FastAPI
 from app.routes import chat
+from app.services.api_service import api_service
 
 app = FastAPI(title="AI Orchestration Engine POC")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await api_service.close()
 
 app.include_router(chat.router)
 

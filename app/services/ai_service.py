@@ -32,13 +32,15 @@ class AIService:
             ))
         
         # If no post mentioned, but user id mentioned (for simple testing)
-        elif re.search(r"user (\d+)", query):
-            user_id = int(re.search(r"user (\d+)", query).group(1))
-            steps.append(PlanStep(
-                step=1,
-                action="get_user_by_id",
-                params={"user_id": user_id}
-            ))
+        else:
+            user_match = re.search(r"user (\d+)", query)
+            if user_match:
+                user_id = int(user_match.group(1))
+                steps.append(PlanStep(
+                    step=1,
+                    action="get_user_by_id",
+                    params={"user_id": user_id}
+                ))
 
         return ExecutionPlan(steps=steps)
 
